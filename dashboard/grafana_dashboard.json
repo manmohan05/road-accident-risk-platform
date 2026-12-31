@@ -1,0 +1,135 @@
+{
+  "annotations": { "list": [] },
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 1,
+  "id": null,
+  "links": [],
+  "liveNow": true,
+  "panels": [
+    {
+      "id": 1,
+      "title": "Live Accident Risk Index (ARI)",
+      "type": "gauge",
+      "gridPos": { "h": 7, "w": 6, "x": 0, "y": 0 },
+      "fieldConfig": {
+        "defaults": {
+          "min": 0,
+          "max": 100,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "#22c55e", "value": null },
+              { "color": "#eab308", "value": 35 },
+              { "color": "#f97316", "value": 55 },
+              { "color": "#ef4444", "value": 75 }
+            ]
+          }
+        }
+      },
+      "targets": [
+        {
+          "query": "from(bucket: \"ari_telemetry\") |> range(start: -15m) |> filter(fn: (r) => r._measurement == \"telemetry\" and r._field == \"ari\") |> last()",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Warning Stage",
+      "type": "stat",
+      "gridPos": { "h": 7, "w": 4, "x": 6, "y": 0 },
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            { "type": "value", "options": { "0": { "text": "OK", "color": "#22c55e" } } },
+            { "type": "value", "options": { "1": { "text": "ADVISORY", "color": "#eab308" } } },
+            { "type": "value", "options": { "2": { "text": "CAUTION", "color": "#f97316" } } },
+            { "type": "value", "options": { "3": { "text": "CRITICAL", "color": "#ef4444" } } }
+          ]
+        }
+      },
+      "targets": [
+        {
+          "query": "from(bucket: \"ari_telemetry\") |> range(start: -15m) |> filter(fn: (r) => r._measurement == \"telemetry\" and r._field == \"stage\") |> last()",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Time to Collision (TTC) & Headway",
+      "type": "timeseries",
+      "gridPos": { "h": 7, "w": 14, "x": 10, "y": 0 },
+      "fieldConfig": {
+        "defaults": {
+          "custom": { "lineWidth": 2, "fillOpacity": 10 }
+        }
+      },
+      "targets": [
+        {
+          "query": "from(bucket: \"ari_telemetry\") |> range(start: -30m) |> filter(fn: (r) => r._measurement == \"telemetry\" and (r._field == \"ttc\" or r._field == \"d\"))",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "ARI vs EWMA Trend (T = Ef - Es)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 7 },
+      "targets": [
+        {
+          "query": "from(bucket: \"ari_telemetry\") |> range(start: -30m) |> filter(fn: (r) => r._measurement == \"telemetry\" and (r._field == \"ari\" or r._field == \"trend\"))",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Acceleration & Friction Coefficient (mu)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 7 },
+      "targets": [
+        {
+          "query": "from(bucket: \"ari_telemetry\") |> range(start: -30m) |> filter(fn: (r) => r._measurement == \"telemetry\" and (r._field == \"ax\" or r._field == \"ay\" or r._field == \"mu\"))",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "GPS Track & Surveyed Blackspot Geofences",
+      "type": "geomap",
+      "gridPos": { "h": 8, "w": 10, "x": 0, "y": 15 },
+      "options": {
+        "view": { "id": "coords", "lat": 28.6755, "lon": 77.445, "zoom": 13 }
+      },
+      "targets": [
+        {
+          "query": "from(bucket: \"ari_telemetry\") |> range(start: -1h) |> filter(fn: (r) => r._measurement == \"telemetry\" and (r._field == \"lat\" or r._field == \"lon\" or r._field == \"ari\"))",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "title": "Stage 2 / Stage 3 Alert Event Log",
+      "type": "table",
+      "gridPos": { "h": 8, "w": 14, "x": 10, "y": 15 },
+      "targets": [
+        {
+          "query": "from(bucket: \"ari_telemetry\") |> range(start: -24h) |> filter(fn: (r) => r._measurement == \"alert\") |> sort(columns: [\"_time\"], desc: true)",
+          "refId": "A"
+        }
+      ]
+    }
+  ],
+  "refresh": "1s",
+  "schemaVersion": 39,
+  "tags": ["esp32", "iot", "road-safety", "ari", "mqtt", "abes"],
+  "time": { "from": "now-30m", "to": "now" },
+  "title": "Road Accident Risk Prediction Platform — Live Telemetry (Manmohan)",
+  "uid": "ari-platform-veh01",
+  "version": 1
+}

@@ -1,0 +1,811 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Road Accident Risk Prediction Platform — Live Telemetry Dashboard</title>
+<style>
+  :root {
+    --bg: #080d1a;
+    --panel: #0f172a;
+    --panel2: #111c33;
+    --border: #1e2d4a;
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --green: #22c55e;
+    --yellow: #eab308;
+    --orange: #f97316;
+    --red: #ef4444;
+    --cyan: #38bdf8;
+    --indigo: #818cf8;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.4;
+    padding: 14px 18px 24px;
+  }
+  .mono { font-family: 'Cascadia Mono', Consolas, 'Courier New', monospace; }
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;
+    background: linear-gradient(90deg, #0f172a 0%, #13223e 100%);
+    border: 1px solid var(--border); border-radius: 12px; padding: 12px 16px; margin-bottom: 12px;
+  }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .brand-icon {
+    width: 38px; height: 38px; border-radius: 9px;
+    background: linear-gradient(135deg, #0284c7, #ef4444);
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 800; font-size: 14px; color: #fff; letter-spacing: 0.5px;
+  }
+  .brand h1 { font-size: 16.5px; font-weight: 700; color: #f8fafc; }
+  .brand .sub { font-size: 11.5px; color: var(--muted); }
+  .badge-live {
+    display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px;
+    border-radius: 999px; font-size: 10.5px; font-weight: 700; letter-spacing: 0.5px;
+    background: rgba(34,197,94,0.14); color: #4ade80; border: 1px solid rgba(34,197,94,0.35);
+    margin-left: 8px; vertical-align: middle;
+  }
+  .badge-live .dot { width: 7px; height: 7px; border-radius: 50%; background: #22c55e; }
+  .badge-live.crit { background: rgba(239,68,68,0.18); color: #f87171; border-color: rgba(239,68,68,0.45); }
+  .badge-live.crit .dot { background: #ef4444; }
+  .controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  select, button, .file-btn {
+    background: #17233b; color: #e2e8f0; border: 1px solid #2b3f66; border-radius: 7px;
+    padding: 6px 10px; font-size: 12px; font-weight: 600; cursor: pointer;
+    text-decoration: none; display: inline-flex; align-items: center; gap: 5px;
+  }
+  button:hover, select:hover, .file-btn:hover { background: #1e2f4f; border-color: #3b598a; }
+  button.primary { background: #0369a1; border-color: #0284c7; }
+  .meta-bar {
+    display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;
+    font-size: 11px; color: var(--muted); padding: 0 4px 10px;
+  }
+  .meta-bar strong { color: #cbd5e1; }
+  .kpis {
+    display: grid; grid-template-columns: 1.35fr repeat(5, 1fr); gap: 10px; margin-bottom: 12px;
+  }
+  .card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 11px 13px;
+  }
+  .card-title {
+    font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.65px; color: var(--muted);
+    font-weight: 600; display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;
+  }
+  .kpi-val { font-size: 24px; font-weight: 800; color: #f8fafc; line-height: 1.1; }
+  .kpi-unit { font-size: 12px; font-weight: 500; color: var(--muted); margin-left: 3px; }
+  .kpi-sub { font-size: 11px; color: var(--muted); margin-top: 4px; }
+  .stage-pill {
+    display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 10px;
+    font-weight: 800; letter-spacing: 0.4px;
+  }
+  .s0 { background: rgba(34,197,94,0.16); color: #4ade80; border: 1px solid rgba(34,197,94,0.35); }
+  .s1 { background: rgba(234,179,8,0.16); color: #facc15; border: 1px solid rgba(234,179,8,0.35); }
+  .s2 { background: rgba(249,115,22,0.18); color: #fb923c; border: 1px solid rgba(249,115,22,0.40); }
+  .s3 { background: rgba(239,68,68,0.22); color: #f87171; border: 1px solid rgba(239,68,68,0.50); }
+  .bar-track { height: 6px; background: #1e293b; border-radius: 999px; overflow: hidden; margin-top: 6px; }
+  .bar-fill { height: 100%; border-radius: 999px; }
+  .grid-main {
+    display: grid; grid-template-columns: 2.05fr 1fr; gap: 10px; margin-bottom: 10px;
+  }
+  .grid-half {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px;
+  }
+  .grid-bottom {
+    display: grid; grid-template-columns: 1.75fr 1fr; gap: 10px;
+  }
+  .subscore-row { margin-bottom: 7px; }
+  .subscore-head { display: flex; justify-content: space-between; font-size: 11px; margin-bottom: 2px; }
+  .subscore-head span:first-child { color: #cbd5e1; font-weight: 600; }
+  .override-box {
+    margin-top: 8px; padding: 6px 9px; border-radius: 7px; font-size: 11px; font-weight: 700;
+    background: rgba(239,68,68,0.16); border: 1px solid rgba(239,68,68,0.45); color: #fca5a5;
+  }
+  .override-box.ok {
+    background: rgba(34,197,94,0.10); border-color: rgba(34,197,94,0.28); color: #86efac;
+  }
+  .scrubber {
+    display: flex; align-items: center; gap: 10px; margin-top: 8px; padding-top: 8px;
+    border-top: 1px solid var(--border); font-size: 11px; color: var(--muted);
+  }
+  input[type=range] { flex: 1; accent-color: #38bdf8; cursor: pointer; }
+  table { width: 100%; border-collapse: collapse; font-size: 11.2px; }
+  th {
+    text-align: left; padding: 6px 7px; color: var(--muted); font-size: 10px;
+    text-transform: uppercase; letter-spacing: 0.45px; border-bottom: 1px solid var(--border);
+  }
+  td { padding: 6px 7px; border-bottom: 1px solid rgba(30,45,74,0.55); color: #e2e8f0; }
+  tr.alert-row { cursor: pointer; }
+  tr.alert-row:hover { background: #162440; }
+  tr.alert-row.active { background: rgba(56,189,248,0.14); }
+  pre.payload {
+    background: #070b14; border: 1px solid var(--border); border-radius: 8px;
+    padding: 9px 10px; font-size: 10.6px; color: #7dd3fc; overflow-x: auto; white-space: pre-wrap;
+    word-break: break-all; line-height: 1.48;
+  }
+  .legend { display: flex; gap: 12px; font-size: 10.5px; color: var(--muted); align-items: center; flex-wrap: wrap; }
+  .leg-dot { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 4px; vertical-align: middle; }
+  .note { font-size: 10px; color: #64748b; margin-top: 5px; font-style: italic; }
+  .footer {
+    margin-top: 12px; text-align: center; font-size: 10.5px; color: #64748b;
+  }
+  .footer a { color: #38bdf8; text-decoration: none; }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="brand">
+    <div class="brand-icon">ARI</div>
+    <div>
+      <h1>
+        Road Accident Risk Prediction Platform
+        <span id="liveBadge" class="badge-live"><span class="dot"></span><span id="liveText">TELEMETRY ACTIVE</span></span>
+      </h1>
+      <div class="sub">ESP32 Dual-Core Node &rarr; Mosquitto MQTT &rarr; InfluxDB &rarr; Interactive Telemetry &amp; Alert Dashboard</div>
+    </div>
+  </div>
+  <div class="controls">
+    <select id="scenarioFilter" title="Filter by Scenario">
+      <option value="ALL">All Scenarios (24)</option>
+      <option value="Dry Urban Corridor">Dry Urban Corridor</option>
+      <option value="Wet Highway">Wet Highway</option>
+      <option value="Sharp Curve 50m">Sharp Curve 50m</option>
+      <option value="Low Visibility Dusk">Low Visibility Dusk</option>
+    </select>
+    <button id="playBtn" class="primary">&#9654; Replay</button>
+    <label class="file-btn">&#8682; Load CSV<input id="csvUpload" type="file" accept=".csv" style="display:none" /></label>
+    <a class="file-btn" href="https://github.com/manmohan05/road-accident-risk-platform" target="_blank">&#128279; GitHub Repo</a>
+  </div>
+</div>
+
+<div class="meta-bar">
+  <div><strong>Author:</strong> Manmohan &nbsp;|&nbsp; <strong>Course:</strong> Embedded IoT Batch 01 (ABES_JAS26)</div>
+  <div><strong>Dataset:</strong> <span id="datasetName" class="mono">Vehicle Telemetry.csv</span> (<span id="rowCount">24</span> rows) &nbsp;|&nbsp; <strong>MQTT Topic:</strong> <span class="mono">ari/veh01/telemetry</span></div>
+</div>
+
+<div class="kpis">
+  <div class="card" style="display:flex;align-items:center;gap:10px;">
+    <svg id="gaugeSvg" viewBox="0 0 130 82" width="124" height="78"></svg>
+    <div>
+      <div class="card-title" style="margin-bottom:2px;">Active ARI</div>
+      <div id="kpiAri" class="kpi-val mono">0.0</div>
+      <div style="margin-top:4px;"><span id="kpiStage" class="stage-pill s0">STAGE 0 OK</span></div>
+      <div class="kpi-sub mono" id="kpiSample">S.No. 14</div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-title"><span>TTC / Headway</span><span class="mono" id="kpiLeadFlag" style="color:#4ade80;">LIDAR</span></div>
+    <div class="kpi-val mono"><span id="kpiTtc">99.0</span><span class="kpi-unit">s</span></div>
+    <div class="kpi-sub">Gap <strong id="kpiHeadway" class="mono">99.0 m</strong> &nbsp;|&nbsp; Limit 1.5 s</div>
+    <div class="bar-track"><div id="ttcBar" class="bar-fill" style="width:10%;background:#22c55e;"></div></div>
+  </div>
+  <div class="card">
+    <div class="card-title"><span>Friction <span style="text-transform:none;">&mu;</span> / Grip U</span><span class="mono" id="kpiWetPct">0% WET</span></div>
+    <div class="kpi-val mono"><span id="kpiMu">0.75</span><span class="kpi-unit">&mu;</span></div>
+    <div class="kpi-sub">Friction Use U = <strong id="kpiU" class="mono">0.00</strong> (crit &ge; 0.90)</div>
+    <div class="bar-track"><div id="uBar" class="bar-fill" style="width:10%;background:#38bdf8;"></div></div>
+  </div>
+  <div class="card">
+    <div class="card-title"><span>Speed &amp; Dynamics</span><span class="mono" id="kpiYaw">0.0&deg;/s</span></div>
+    <div class="kpi-val mono"><span id="kpiSpeed">45.0</span><span class="kpi-unit">km/h</span></div>
+    <div class="kpi-sub mono">a<sub>x</sub>: <strong id="kpiAx">0.00</strong>g &nbsp; a<sub>y</sub>: <strong id="kpiAy">0.00</strong>g</div>
+    <div class="kpi-sub mono" style="margin-top:2px;">Jerk: <strong id="kpiJerk">0.0</strong> m/s&sup3;</div>
+  </div>
+  <div class="card">
+    <div class="card-title"><span>EWMA Trend &amp; Vis.</span><span class="mono" style="color:#38bdf8;">20 Hz</span></div>
+    <div class="kpi-val mono"><span id="kpiTrend">0.0</span><span class="kpi-unit">pts</span></div>
+    <div class="kpi-sub">T = E<sub>f</sub> &minus; E<sub>s</sub> (caution &ge; 8.0)</div>
+    <div class="kpi-sub mono" style="margin-top:2px;">Visibility &nu;: <strong id="kpiVis">100%</strong></div>
+  </div>
+  <div class="card">
+    <div class="card-title"><span>Safety Impact</span><span class="mono" style="color:#4ade80;">CSV AUDIT</span></div>
+    <div class="kpi-val mono" style="color:#4ade80;"><span id="kpiRedPct">-27.0%</span></div>
+    <div class="kpi-sub">Mean ARI: <strong id="kpiMeanPair" class="mono">34.1 &rarr; 24.9</strong></div>
+    <div class="kpi-sub" style="margin-top:2px;">Stage 2/3: <strong id="kpiActRed" class="mono" style="color:#4ade80;">-36.8%</strong></div>
+  </div>
+</div>
+
+<div class="grid-main">
+  <div class="card">
+    <div class="card-title">
+      <span>Accident Risk Index Timeline — Unassisted Baseline vs Assisted Optimized</span>
+      <div class="legend">
+        <span><i class="leg-dot" style="background:#ef4444;"></i>Unassisted Baseline</span>
+        <span><i class="leg-dot" style="background:#22c55e;"></i>Assisted Optimized</span>
+        <span><i class="leg-dot" style="background:#38bdf8;"></i>EWMA Trend</span>
+      </div>
+    </div>
+    <svg id="ariChart" viewBox="0 0 760 228" style="width:100%;height:auto;display:block;"></svg>
+    <div class="scrubber">
+      <span class="mono">Inspect Sample:</span>
+      <input id="sampleSlider" type="range" min="0" max="23" value="13" />
+      <span id="sliderLabel" class="mono" style="min-width:170px;text-align:right;color:#e2e8f0;font-weight:700;">S.No. 14 — Wet Highway</span>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-title">
+      <span>Risk Sub-Score Breakdown</span>
+      <span class="mono" id="subFormulaBadge" style="color:#38bdf8;">computeARI()</span>
+    </div>
+    <div id="subscoresContainer"></div>
+    <div id="overrideBox" class="override-box ok">No critical override active</div>
+    <div class="note" id="formulaCheckNote">Formula cross-check delta: 0.00 pts vs CSV</div>
+  </div>
+</div>
+
+<div class="grid-half">
+  <div class="card">
+    <div class="card-title">
+      <span>TTC &amp; TFmini-S LiDAR Headway Trend</span>
+      <div class="legend">
+        <span><i class="leg-dot" style="background:#38bdf8;"></i><span style="text-transform:none;">Headway d (m)</span></span>
+        <span><i class="leg-dot" style="background:#f97316;"></i><span style="text-transform:none;">TTC (s, capped 15s)</span></span>
+        <span><i class="leg-dot" style="background:#ef4444;"></i><span style="text-transform:none;">1.5s Critical</span></span>
+      </div>
+    </div>
+    <svg id="ttcChart" viewBox="0 0 560 198" style="width:100%;height:auto;display:block;"></svg>
+  </div>
+  <div class="card">
+    <div class="card-title">
+      <span>Friction-Circle Utilization (<span style="text-transform:none;">a<sub>x</sub> vs a<sub>y</sub></span>)</span>
+      <div class="legend">
+        <span><i class="leg-dot" style="background:#22c55e;"></i>OK</span>
+        <span><i class="leg-dot" style="background:#f97316;"></i>Stage 2</span>
+        <span><i class="leg-dot" style="background:#ef4444;"></i>Stage 3</span>
+        <span>--- Dry (0.75g) / Wet (0.40g)</span>
+      </div>
+    </div>
+    <svg id="fricChart" viewBox="0 0 560 198" style="width:100%;height:auto;display:block;"></svg>
+  </div>
+</div>
+
+<div class="grid-half">
+  <div class="card">
+    <div class="card-title">
+      <span>Scenario Risk Summary (Mean Unassisted vs Assisted ARI)</span>
+      <div class="legend">
+        <span><i class="leg-dot" style="background:#f87171;"></i>Baseline</span>
+        <span><i class="leg-dot" style="background:#34d399;"></i>Assisted</span>
+      </div>
+    </div>
+    <svg id="scenarioChart" viewBox="0 0 560 185" style="width:100%;height:auto;display:block;"></svg>
+  </div>
+  <div class="card">
+    <div class="card-title">
+      <span>Blackspot Geofence Map (SPOTS[] Anchors)</span>
+      <span class="mono" style="color:#94a3b8;">28.670&deg;N, 77.450&deg;E</span>
+    </div>
+    <svg id="mapChart" viewBox="0 0 560 168" style="width:100%;height:auto;display:block;"></svg>
+    <div class="note">Illustrative corridor positions anchored to the two surveyed SPOTS[] geofences in firmware/ari_node.ino (raw CSV omits lat/lon columns).</div>
+  </div>
+</div>
+
+<div class="grid-bottom">
+  <div class="card">
+    <div class="card-title">
+      <span>Active Alert Event Log (Stage 2 Caution &amp; Stage 3 Critical)</span>
+      <span class="mono" id="alertCount" style="color:#f87171;">9 alerts</span>
+    </div>
+    <div style="overflow-x:auto;">
+      <table>
+        <thead>
+          <tr>
+            <th>S.No.</th><th>Scenario</th><th>Speed</th><th>&mu;</th><th>TTC</th><th>U</th><th>ARI</th><th>Trend</th><th>Stage</th><th>Trigger Reason</th>
+          </tr>
+        </thead>
+        <tbody id="alertTableBody"></tbody>
+      </table>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-title">
+      <span>MQTT JSON Payload (ari/veh01/telemetry)</span>
+      <span class="mono" style="color:#38bdf8;">QoS 0 @ 5 Hz</span>
+    </div>
+    <pre id="mqttPayload" class="payload"></pre>
+    <div class="card-title" style="margin-top:10px;">
+      <span>MQTT Alert Topic (ari/veh01/alert)</span>
+      <span class="mono" style="color:#f97316;">Event + 1 Hz</span>
+    </div>
+    <pre id="mqttAlertPayload" class="payload" style="color:#fdba74;"></pre>
+  </div>
+</div>
+
+<div class="footer">
+  Road Accident Risk Prediction Platform &bull; Embedded IoT Batch 01 (ABES_JAS26) &bull; Manmohan &bull;
+  Source &amp; Grafana/Node-RED configs: <a href="https://github.com/manmohan05/road-accident-risk-platform" target="_blank">github.com/manmohan05/road-accident-risk-platform</a>
+</div>
+
+<script>
+const DEFAULT_RECORDS = [{"S.No.": 1, "Scenario": "Low Visibility Dusk", "Vehicle Speed kmh": 48.6, "Longitudinal Accel g": -0.06, "Lateral Accel g": 0.02, "Yaw Rate dps": 0.9, "Longitudinal Jerk m s3": 0.8, "Headway m": 99.0, "TTC s": 99.0, "Road Friction Mu": 0.72, "Visibility Factor": 0.18, "Calculated ARI": 4.0, "EWMA Trend": 0.4, "Warning Stage": 0, "Unassisted Baseline ARI": 4.0, "Assisted Optimized ARI": 4.0, "Wetness_Index_w": 0.067, "SSD_Ratio_R": 0.58, "Friction_Util_U": 0.088, "S_TTC": 0.0, "S_SSD": 0.16, "S_fric": 0.0, "S_jerk": 0.0, "S_yaw": 0.0, "S_zone": 0.0, "ARI_Weighted_Sum": 4.0, "Override_Triggered": "NO", "ARI_Formula_Check": 4.0, "Check_Delta": -0.01, "ARI_Reduction_Abs": 0.0, "ARI_Reduction_Pct": 0.0, "Alert_Reason": "Normal", "Stage_Label": "OK", "Ref_Lat": 28.6631, "Ref_Lon": 77.4481}, {"S.No.": 2, "Scenario": "Low Visibility Dusk", "Vehicle Speed kmh": 44.2, "Longitudinal Accel g": -0.04, "Lateral Accel g": -0.03, "Yaw Rate dps": -1.1, "Longitudinal Jerk m s3": 0.6, "Headway m": 99.0, "TTC s": 99.0, "Road Friction Mu": 0.75, "Visibility Factor": 0.16, "Calculated ARI": 0.3, "EWMA Trend": -0.8, "Warning Stage": 0, "Unassisted Baseline ARI": 0.3, "Assisted Optimized ARI": 0.3, "Wetness_Index_w": 0.0, "SSD_Ratio_R": 0.506, "Friction_Util_U": 0.067, "S_TTC": 0.0, "S_SSD": 0.013, "S_fric": 0.0, "S_jerk": 0.0, "S_yaw": 0.0, "S_zone": 0.0, "ARI_Weighted_Sum": 0.3, "Override_Triggered": "NO", "ARI_Formula_Check": 0.3, "Check_Delta": 0.02, "ARI_Reduction_Abs": 0.0, "ARI_Reduction_Pct": 0.0, "Alert_Reason": "Normal", "Stage_Label": "OK", "Ref_Lat": 28.6635, "Ref_Lon": 77.4485}, {"S.No.": 3, "Scenario": "Low Visibility Dusk", "Vehicle Speed kmh": 41.7, "Longitudinal Accel g": -0.09, "Lateral Accel g": 0.04, "Yaw Rate dps": 1.4, "Longitudinal Jerk m s3": 1.2, "Headway m": 99.0, "TTC s": 99.0, "Road Friction Mu": 0.73, "Visibility Factor": 0.15, "Calculated ARI": 0.0, "EWMA Trend": 0.2, "Warning Stage": 0, "Unassisted Baseline ARI": 0.0, "Assisted Optimized ARI": 0.0, "Wetness_Index_w": 0.044, "SSD_Ratio_R": 0.486, "Friction_Util_U": 0.135, "S_TTC": 0.0, "S_SSD": 0.0, "S_fric": 0.0, "S_jerk": 0.0, "S_yaw": 0.0, "S_zone": 0.0, "ARI_Weighted_Sum": 0.0, "Override_Triggered": "NO", "ARI_Formula_Check": 0.0, "Check_Delta": 0.0, "ARI_Reduction_Abs": 0.0, "ARI_Reduction_Pct": 0.0, "Alert_Reason": "Normal", "Stage_Label": "OK", "Ref_Lat": 28.6639, "Ref_Lon": 77.4489}, {"S.No.": 4, "Scenario": "Low Visibility Dusk", "Vehicle Speed kmh": 38.0, "Longitudinal Accel g": -0.12, "Lateral Accel g": 0.03, "Yaw Rate dps": 1.0, "Longitudinal Jerk m s3": 1.6, "Headway m": 11.4, "TTC s": 14.2, "Road Friction Mu": 0.75, "Visibility Factor": 0.17, "Calculated ARI": 25.0, "EWMA Trend": 1.1, "Warning Stage": 0, "Unassisted Baseline ARI": 25.0, "Assisted Optimized ARI": 25.0, "Wetness_Index_w": 0.0, "SSD_Ratio_R": 1.499, "Friction_Util_U": 0.165, "S_TTC": 0.0, "S_SSD": 1.0, "S_fric": 0.0, "S_jerk": 0.0, "S_yaw": 0.0, "S_zone": 0.0, "ARI_Weighted_Sum": 25.0, "Override_Triggered": "NO", "ARI_Formula_Check": 25.0, "Check_Delta": 0.0, "ARI_Reduction_Abs": 0.0, "ARI_Reduction_Pct": 0.0, "Alert_Reason": "Normal", "Stage_Label": "OK", "Ref_Lat": 28.6643, "Ref_Lon": 77.4493}, {"S.No.": 5, "Scenario": "Low Visibility Dusk", "Vehicle Speed kmh": 46.8, "Longitudinal Accel g": -0.16, "Lateral Accel g": 0.05, "Yaw Rate dps": 2.0, "Longitudinal Jerk m s3": 2.9, "Headway m": 8.9, "TTC s": 4.6, "Road Friction Mu": 0.7, "Visibility Factor": 0.22, "Calculated ARI": 26.5, "EWMA Trend": 3.6, "Warning Stage": 0, "Unassisted Baseline ARI": 26.5, "Assisted Optimized ARI": 26.5, "Wetness_Index_w": 0.111, "SSD_Ratio_R": 2.353, "Friction_Util_U": 0.239, "S_TTC": 0.0, "S_SSD": 1.0, "S_fric": 0.0, "S_jerk": 0.15, "S_yaw": 0.0, "S_zone": 0.0, "ARI_Weighted_Sum": 26.5, "Override_Triggered": "NO", "ARI_Formula_Check": 26.5, "Check_Delta": 0.0, "ARI_Reduction_Abs": 0.0, "ARI_Reduction_Pct": 0.0, "Alert_Reason": "Normal", "Stage_Label": "OK", "Ref_Lat": 28.6647, "Ref_Lon": 77.4497}, {"S.No.": 6, "Scenario": "Sharp Curve 50m", "Vehicle Speed kmh": 41.5, "Longitudinal Accel g": -0.14, "Lateral Accel g": 0.31, "Yaw Rate dps": 15.6, "Longitudinal Jerk m s3": 2.4, "Headway m": 99.0, "TTC s": 99.0, "Road Friction Mu": 0.71, "Visibility Factor": 0.42, "Calculated ARI": 11.5, "EWMA Trend": 5.2, "Warning Stage": 0, "Unassisted Baseline ARI": 11.5, "Assisted Optimized ARI": 11.5, "Wetness_Index_w": 0.089, "SSD_Ratio_R": 0.351, "Friction_Util_U": 0.479, "S_TTC": 0.0, "S_SSD": 0.0, "S_fric": 0.158, "S_jerk": 0.067, "S_yaw": 0.0, "S_zone": 0.769, "ARI_Weighted_Sum": 11.5, "Override_Triggered": "NO", "ARI_Formula_Check": 11.5, "Check_Delta": 0.02, "ARI_Reduction_Abs": 0.0, "ARI_Reduction_Pct": 0.0, "Alert_Reason": "Normal", "Stage_Label": "OK", "Ref_Lat": 28.6696, "Ref_Lon": 77.45015}, {"S.No.": 7, "Scenario": "Dry Urban Corridor", "Vehicle Speed kmh": 34.2, "Longitudinal Accel g": -0.08, "Lateral Accel g": 0.02, "Yaw Rate dps": 0.8, "Longitudinal Jerk m s3": 1.1, "Headway m": 99.0, "TTC s": 99.0, "Road Friction Mu": 0.75, "Visibility Factor": 0.88, "Calculated ARI": 0.0, "EWMA Trend": -1.2, "Warning Stage": 0, "Unassisted Baseline ARI": 0.0, "Assisted Optimized ARI": 0.0, "Wetness_Index_w": 0.0, "SSD_Ratio_R": 0.163, "Friction_Util_U": 0.11, "S_TTC": 0.0, "S_SSD": 0.0, "S_fric": 0.0, "S_jerk": 0.0, "S_yaw": 0.0, "S_zone": 0.0, "ARI_Weighted_Sum": 0.0, "Override_Triggered": "NO", "ARI_Formula_Check": 0.0, "Check_Delta": 0.0, "ARI_Reduction_Abs": 0.0, "ARI_Reduction_Pct": 0.0, "Alert_Reason": "Normal", "Stage_Label": "OK", "Ref_Lat": 28.6715, "Ref_Lon": 77.447}, {"S.No.": 8, "Scenario": "Dry Urban Corridor", "Vehicle Speed kmh": 38.6, "Longitudinal Accel g": -0.34, "Lateral Accel g": 0.03, "Yaw Rate dps": 1.3, "Longitudinal Jerk m s3": 6.2, "Headway m": 7.4, "TTC s": 2.9, "Road Friction Mu": 0.75, "Visibility Factor": 1.0, "Calculated ARI": 47.4, "EWMA Trend": 8.6, "Warning Stage": 2, "Unassisted Baseline ARI": 47.4, "Assisted Optimized ARI": 30.3, "Wetness_Index_w": 0.0, "SSD_Ratio_R": 1.799, "Friction_Util_U": 0.455, "S_TTC": 0.44, "S_SSD": 1.0, "S_fric": 0.11, "S_jerk": 0.7, "S_yaw": 0.0, "S_zone": 0.0, "ARI_Weighted_Sum": 47.4, "Override_Triggered": "NO", "ARI_Formula_Check": 47.4, "Check_Delta": 0.0, "ARI_Reduction_Abs": 17.1, "ARI_Reduction_Pct": 36.1, "Alert_Reason": "EWMA Trend Spike (T=8.6 >= 8.0)", "Stage_Label": "CAUTION", "Ref_Lat": 28.6721, "Ref_Lon": 77.4465}, {"S.No.": 9, "Scenario": "Dry Urban Corridor", "Vehicle Speed kmh": 31.4, "Longitudinal Accel g": -0.41, "Lateral Accel g": -0.02, "Yaw Rate dps": -0.6, "Longitudinal Jerk m s3": 7.4, "Headway m": 5.2, "TTC s": 1.9, "Road Friction Mu": 0.75, "Visibility Factor": 1.0, "Calculated ARI": 65.1, "EWMA Trend": 9.8, "Warning Stage": 2, "Unassisted Baseline ARI": 65.1, "Assisted Optimized ARI": 41.7, "Wetness_Index_w": 0.0, "SSD_Ratio_R": 2.111, "Friction_Util_U": 0.547, "S_TTC": 0.84, "S_SSD": 1.0, "S_fric": 0.295, "S_jerk": 0.9, "S_yaw": 0.0, "S_zone": 0.0, "ARI_Weighted_Sum": 65.1, "Override_Triggered": "NO", "ARI_Formula_Check": 65.1, "Check_Delta": -0.01, "ARI_Reduction_Abs": 23.4, "ARI_Reduction_Pct": 35.9, "Alert_Reason": "EWMA Trend Spike (T=9.8 >= 8.0)", "Stage_Label": "CAUTION", "Ref_Lat": 28.6727, "Ref_Lon": 77.446}, {"S.No.": 10, "Scenario": "Dry Urban Corridor", "Vehicle Speed kmh": 44.8, "Longitudinal Accel g": -0.52, "Lateral Accel g": 0.04, "Yaw Rate dps": 1.6, "Longitudinal Jerk m s3": 8.3, "Headway m": 4.1, "TTC s": 1.4, "Road Friction Mu": 0.75, "Visibility Factor": 1.0, "Calculated ARI": 80.0, "EWMA Trend": 12.1, "Warning Stage": 3, "Unassisted Baseline ARI": 80.0, "Assisted Optimized ARI": 49.6, "Wetness_Index_w": 0.0, "SSD_Ratio_R": 3.784, "Friction_Util_U": 0.695, "S_TTC": 1.0, "S_SSD": 1.0, "S_fric": 0.591, "S_jerk": 1.0, "S_yaw": 0.0, "S_zone": 0.0, "ARI_Weighted_Sum": 76.8, "Override_Triggered": "YES", "ARI_Formula_Check": 80.0, "Check_Delta": 0.0, "ARI_Reduction_Abs": 30.4, "ARI_Reduction_Pct": 38.0, "Alert_Reason": "TTC Override (1.4s <= 1.5s)", "Stage_Label": "CRITICAL", "Ref_Lat": 28.6733, "Ref_Lon": 77.4455}, {"S.No.": 11, "Scenario": "Sharp Curve 50m", "Vehicle Speed kmh": 45.0, "Longitudinal Accel g": -0.18, "Lateral Accel g": -0.38, "Yaw Rate dps": -17.6, "Longitudinal Jerk m s3": 4.8, "Headway m": 99.0, "TTC s": 99.0, "Road Friction Mu": 0.75, "Visibility Factor": 1.0, "Calculated ARI": 19.4, "EWMA Trend": 6.4, "Warning Stage": 0, "Unassisted Baseline ARI": 19.4, "Assisted Optimized ARI": 19.4, "Wetness_Index_w": 0.0, "SSD_Ratio_R": 0.214, "Friction_Util_U": 0.561, "S_TTC": 0.0, "S_SSD": 0.0, "S_fric": 0.321, "S_jerk": 0.467, "S_yaw": 0.0, "S_zone": 0.833, "ARI_Weighted_Sum": 19.4, "Override_Triggered": "NO", "ARI_Formula_Check": 19.4, "Check_Delta": 0.03, "ARI_Reduction_Abs": 0.0, "ARI_Reduction_Pct": 0.0, "Alert_Reason": "Normal", "Stage_Label": "OK", "Ref_Lat": 28.6704, "Ref_Lon": 77.45045}, {"S.No.": 12, "Scenario": "Wet Highway", "Vehicle Speed kmh": 52.4, "Longitudinal Accel g": -0.12, "Lateral Accel g": 0.05, "Yaw Rate dps": 1.7, "Longitudinal Jerk m s3": 1.9, "Headway m": 10.8, "TTC s": 6.8, "Road Friction Mu": 0.48, "Visibility Factor": 0.78, "Calculated ARI": 25.0, "EWMA Trend": 2.9, "Warning Stage": 0, "Unassisted Baseline ARI": 25.0, "Assisted Optimized ARI": 25.0, "Wetness_Index_w": 0.6, "SSD_Ratio_R": 1.79, "Friction_Util_U": 0.271, "S_TTC": 0.0, "S_SSD": 1.0, "S_fric": 0.0, "S_jerk": 0.0, "S_yaw": 0.0, "S_zone": 0.0, "ARI_Weighted_Sum": 25.0, "Override_Triggered": "NO", "ARI_Formula_Check": 25.0, "Check_Delta": 0.0, "ARI_Reduction_Abs": 0.0, "ARI_Reduction_Pct": 0.0, "Alert_Reason": "Normal", "Stage_Label": "OK", "Ref_Lat": 28.6808, "Ref_Lon": 77.438}, {"S.No.": 13, "Scenario": "Wet Highway", "Vehicle Speed kmh": 57.9, "Longitudinal Accel g": -0.29, "Lateral Accel g": -0.04, "Yaw Rate dps": -1.2, "Longitudinal Jerk m s3": 4.6, "Headway m": 7.9, "TTC s": 3.1, "Road Friction Mu": 0.4, "Visibility Factor": 0.72, "Calculated ARI": 53.4, "EWMA Trend": 9.1, "Warning Stage": 2, "Unassisted Baseline ARI": 53.4, "Assisted Optimized ARI": 34.2, "Wetness_Index_w": 0.778, "SSD_Ratio_R": 2.833, "Friction_Util_U": 0.732, "S_TTC": 0.36, "S_SSD": 1.0, "S_fric": 0.664, "S_jerk": 0.433, "S_yaw": 0.0, "S_zone": 0.0, "ARI_Weighted_Sum": 53.4, "Override_Triggered": "NO", "ARI_Formula_Check": 53.4, "Check_Delta": 0.01, "ARI_Reduction_Abs": 19.2, "ARI_Reduction_Pct": 36.0, "Alert_Reason": "EWMA Trend Spike (T=9.1 >= 8.0)", "Stage_Label": "CAUTION", "Ref_Lat": 28.682, "Ref_Lon": 77.439}, {"S.No.": 14, "Scenario": "Wet Highway", "Vehicle Speed kmh": 60.0, "Longitudinal Accel g": -0.44, "Lateral Accel g": 0.06, "Yaw Rate dps": 2.2, "Longitudinal Jerk m s3": 7.1, "Headway m": 6.4, "TTC s": 1.5, "Road Friction Mu": 0.32, "Visibility Factor": 0.66, "Calculated ARI": 83.5, "EWMA Trend": 12.8, "Warning Stage": 3, "Unassisted Baseline ARI": 83.5, "Assisted Optimized ARI": 51.8, "Wetness_Index_w": 0.956, "SSD_Ratio_R": 4.021, "Friction_Util_U": 1.388, "S_TTC": 1.0, "S_SSD": 1.0, "S_fric": 1.0, "S_jerk": 0.85, "S_yaw": 0.0, "S_zone": 0.0, "ARI_Weighted_Sum": 83.5, "Override_Triggered": "YES", "ARI_Formula_Check": 83.5, "Check_Delta": 0.0, "ARI_Reduction_Abs": 31.7, "ARI_Reduction_Pct": 38.0, "Alert_Reason": "TTC Override (1.5s <= 1.5s); Grip Override (U=1.39 >= 0.90)", "Stage_Label": "CRITICAL", "Ref_Lat": 28.6832, "Ref_Lon": 77.44}, {"S.No.": 15, "Scenario": "Sharp Curve 50m", "Vehicle Speed kmh": 42.0, "Longitudinal Accel g": -0.24, "Lateral Accel g": 0.4, "Yaw Rate dps": 21.6, "Longitudinal Jerk m s3": 4.6, "Headway m": 99.0, "TTC s": 99.0, "Road Friction Mu": 0.4, "Visibility Factor": 0.7, "Calculated ARI": 80.0, "EWMA Trend": 12.4, "Warning Stage": 3, "Unassisted Baseline ARI": 80.0, "Assisted Optimized ARI": 49.6, "Wetness_Index_w": 0.778, "SSD_Ratio_R": 0.439, "Friction_Util_U": 1.166, "S_TTC": 0.0, "S_SSD": 0.0, "S_fric": 1.0, "S_jerk": 0.433, "S_yaw": 0.0, "S_zone": 0.778, "ARI_Weighted_Sum": 32.1, "Override_Triggered": "YES", "ARI_Formula_Check": 80.0, "Check_Delta": 0.0, "ARI_Reduction_Abs": 30.4, "ARI_Reduction_Pct": 38.0, "Alert_Reason": "Grip Override (U=1.17 >= 0.90)", "Stage_Label": "CRITICAL", "Ref_Lat": 28.6696, "Ref_Lon": 77.45045}, {"S.No.": 16, "Scenario": "Dry Urban Corridor", "Vehicle Speed kmh": 42.3, "Longitudinal Accel g": -0.11, "Lateral Accel g": -0.02, "Yaw Rate dps": -0.7, "Longitudinal Jerk m s3": 1.5, "Headway m": 99.0, "TTC s": 99.0, "Road Friction Mu": 0.75, "Visibility Factor": 1.0, "Calculated ARI": 0.0, "EWMA Trend": 0.9, "Warning Stage": 0, "Unassisted Baseline ARI": 0.0, "Assisted Optimized ARI": 0.0, "Wetness_Index_w": 0.0, "SSD_Ratio_R": 0.196, "Friction_Util_U": 0.149, "S_TTC": 0.0, "S_SSD": 0.0, "S_fric": 0.0, "S_jerk": 0.0, "S_yaw": 0.0, "S_zone": 0.0, "ARI_Weighted_Sum": 0.0, "Override_Triggered": "NO", "ARI_Formula_Check": 0.0, "Check_Delta": 0.0, "ARI_Reduction_Abs": 0.0, "ARI_Reduction_Pct": 0.0, "Alert_Reason": "Normal", "Stage_Label": "OK", "Ref_Lat": 28.6769, "Ref_Lon": 77.4425}, {"S.No.": 17, "Scenario": "Dry Urban Corridor", "Vehicle Speed kmh": 36.9, "Longitudinal Accel g": -0.27, "Lateral Accel g": 0.03, "Yaw Rate dps": 1.0, "Longitudinal Jerk m s3": 3.8, "Headway m": 8.8, "TTC s": 4.4, "Road Friction Mu": 0.75, "Visibility Factor": 0.95, "Calculated ARI": 28.0, "EWMA Trend": 4.1, "Warning Stage": 0, "Unassisted Baseline ARI": 28.0, "Assisted Optimized ARI": 28.0, "Wetness_Index_w": 0.0, "SSD_Ratio_R": 1.458, "Friction_Util_U": 0.362, "S_TTC": 0.0, "S_SSD": 1.0, "S_fric": 0.0, "S_jerk": 0.3, "S_yaw": 0.0, "S_zone": 0.0, "ARI_Weighted_Sum": 28.0, "Override_Triggered": "NO", "ARI_Formula_Check": 28.0, "Check_Delta": 0.0, "ARI_Reduction_Abs": 0.0, "ARI_Reduction_Pct": 0.0, "Alert_Reason": "Normal", "Stage_Label": "OK", "Ref_Lat": 28.6775, "Ref_Lon": 77.442}, {"S.No.": 18, "Scenario": "Dry Urban Corridor", "Vehicle Speed kmh": 33.5, "Longitudinal Accel g": -0.38, "Lateral Accel g": -0.03, "Yaw Rate dps": -0.9, "Longitudinal Jerk m s3": 6.5, "Headway m": 5.8, "TTC s": 2.2, "Road Friction Mu": 0.75, "Visibility Factor": 0.82, "Calculated ARI": 58.4, "EWMA Trend": 9.4, "Warning Stage": 2, "Unassisted Baseline ARI": 58.4, "Assisted Optimized ARI": 37.4, "Wetness_Index_w": 0.0, "SSD_Ratio_R": 2.151, "Friction_Util_U": 0.508, "S_TTC": 0.72, "S_SSD": 1.0, "S_fric": 0.216, "S_jerk": 0.75, "S_yaw": 0.0, "S_zone": 0.0, "ARI_Weighted_Sum": 58.4, "Override_Triggered": "NO", "ARI_Formula_Check": 58.4, "Check_Delta": 0.03, "ARI_Reduction_Abs": 21.0, "ARI_Reduction_Pct": 36.0, "Alert_Reason": "EWMA Trend Spike (T=9.4 >= 8.0)", "Stage_Label": "CAUTION", "Ref_Lat": 28.6781, "Ref_Lon": 77.4415}, {"S.No.": 19, "Scenario": "Dry Urban Corridor", "Vehicle Speed kmh": 47.6, "Longitudinal Accel g": -0.47, "Lateral Accel g": 0.05, "Yaw Rate dps": 1.8, "Longitudinal Jerk m s3": 7.8, "Headway m": 4.9, "TTC s": 1.7, "Road Friction Mu": 0.75, "Visibility Factor": 0.45, "Calculated ARI": 71.5, "EWMA Trend": 11.6, "Warning Stage": 2, "Unassisted Baseline ARI": 71.5, "Assisted Optimized ARI": 45.8, "Wetness_Index_w": 0.0, "SSD_Ratio_R": 4.095, "Friction_Util_U": 0.63, "S_TTC": 0.92, "S_SSD": 1.0, "S_fric": 0.46, "S_jerk": 0.967, "S_yaw": 0.0, "S_zone": 0.0, "ARI_Weighted_Sum": 71.5, "Override_Triggered": "NO", "ARI_Formula_Check": 71.5, "Check_Delta": -0.03, "ARI_Reduction_Abs": 25.7, "ARI_Reduction_Pct": 35.9, "Alert_Reason": "EWMA Trend Spike (T=11.6 >= 8.0)", "Stage_Label": "CAUTION", "Ref_Lat": 28.6787, "Ref_Lon": 77.441}, {"S.No.": 20, "Scenario": "Low Visibility Dusk", "Vehicle Speed kmh": 39.2, "Longitudinal Accel g": -0.22, "Lateral Accel g": 0.04, "Yaw Rate dps": 1.5, "Longitudinal Jerk m s3": 3.3, "Headway m": 9.6, "TTC s": 4.8, "Road Friction Mu": 0.75, "Visibility Factor": 0.28, "Calculated ARI": 27.2, "EWMA Trend": 6.3, "Warning Stage": 0, "Unassisted Baseline ARI": 27.2, "Assisted Optimized ARI": 27.2, "Wetness_Index_w": 0.0, "SSD_Ratio_R": 1.798, "Friction_Util_U": 0.298, "S_TTC": 0.0, "S_SSD": 1.0, "S_fric": 0.0, "S_jerk": 0.217, "S_yaw": 0.0, "S_zone": 0.0, "ARI_Weighted_Sum": 27.2, "Override_Triggered": "NO", "ARI_Formula_Check": 27.2, "Check_Delta": -0.03, "ARI_Reduction_Abs": 0.0, "ARI_Reduction_Pct": 0.0, "Alert_Reason": "Normal", "Stage_Label": "OK", "Ref_Lat": 28.6707, "Ref_Lon": 77.4557}, {"S.No.": 21, "Scenario": "Low Visibility Dusk", "Vehicle Speed kmh": 50.3, "Longitudinal Accel g": -0.36, "Lateral Accel g": -0.05, "Yaw Rate dps": -2.0, "Longitudinal Jerk m s3": 6.9, "Headway m": 6.2, "TTC s": 2.1, "Road Friction Mu": 0.68, "Visibility Factor": 0.21, "Calculated ARI": 61.3, "EWMA Trend": 9.7, "Warning Stage": 2, "Unassisted Baseline ARI": 61.3, "Assisted Optimized ARI": 39.2, "Wetness_Index_w": 0.156, "SSD_Ratio_R": 3.7, "Friction_Util_U": 0.534, "S_TTC": 0.76, "S_SSD": 1.0, "S_fric": 0.269, "S_jerk": 0.817, "S_yaw": 0.0, "S_zone": 0.0, "ARI_Weighted_Sum": 61.3, "Override_Triggered": "NO", "ARI_Formula_Check": 61.3, "Check_Delta": 0.05, "ARI_Reduction_Abs": 22.1, "ARI_Reduction_Pct": 36.1, "Alert_Reason": "EWMA Trend Spike (T=9.7 >= 8.0)", "Stage_Label": "CAUTION", "Ref_Lat": 28.6711, "Ref_Lon": 77.4561}, {"S.No.": 22, "Scenario": "Sharp Curve 50m", "Vehicle Speed kmh": 44.9, "Longitudinal Accel g": -0.22, "Lateral Accel g": -0.4, "Yaw Rate dps": -18.6, "Longitudinal Jerk m s3": 4.2, "Headway m": 99.0, "TTC s": 99.0, "Road Friction Mu": 0.62, "Visibility Factor": 0.33, "Calculated ARI": 25.4, "EWMA Trend": 7.7, "Warning Stage": 0, "Unassisted Baseline ARI": 25.4, "Assisted Optimized ARI": 25.4, "Wetness_Index_w": 0.289, "SSD_Ratio_R": 0.487, "Friction_Util_U": 0.736, "S_TTC": 0.0, "S_SSD": 0.0, "S_fric": 0.673, "S_jerk": 0.367, "S_yaw": 0.0, "S_zone": 0.831, "ARI_Weighted_Sum": 25.4, "Override_Triggered": "NO", "ARI_Formula_Check": 25.4, "Check_Delta": 0.03, "ARI_Reduction_Abs": 0.0, "ARI_Reduction_Pct": 0.0, "Alert_Reason": "Normal", "Stage_Label": "OK", "Ref_Lat": 28.67, "Ref_Lon": 77.45015}, {"S.No.": 23, "Scenario": "Low Visibility Dusk", "Vehicle Speed kmh": 46.1, "Longitudinal Accel g": -0.13, "Lateral Accel g": 0.03, "Yaw Rate dps": 1.2, "Longitudinal Jerk m s3": 2.2, "Headway m": 10.4, "TTC s": 7.5, "Road Friction Mu": 0.74, "Visibility Factor": 0.17, "Calculated ARI": 25.3, "EWMA Trend": 1.8, "Warning Stage": 0, "Unassisted Baseline ARI": 25.3, "Assisted Optimized ARI": 25.3, "Wetness_Index_w": 0.022, "SSD_Ratio_R": 2.001, "Friction_Util_U": 0.18, "S_TTC": 0.0, "S_SSD": 1.0, "S_fric": 0.0, "S_jerk": 0.033, "S_yaw": 0.0, "S_zone": 0.0, "ARI_Weighted_Sum": 25.3, "Override_Triggered": "NO", "ARI_Formula_Check": 25.3, "Check_Delta": 0.03, "ARI_Reduction_Abs": 0.0, "ARI_Reduction_Pct": 0.0, "Alert_Reason": "Normal", "Stage_Label": "OK", "Ref_Lat": 28.6719, "Ref_Lon": 77.4569}, {"S.No.": 24, "Scenario": "Low Visibility Dusk", "Vehicle Speed kmh": 40.5, "Longitudinal Accel g": -0.07, "Lateral Accel g": -0.02, "Yaw Rate dps": -0.8, "Longitudinal Jerk m s3": 1.0, "Headway m": 99.0, "TTC s": 99.0, "Road Friction Mu": 0.75, "Visibility Factor": 0.15, "Calculated ARI": 0.0, "EWMA Trend": -0.5, "Warning Stage": 0, "Unassisted Baseline ARI": 0.0, "Assisted Optimized ARI": 0.0, "Wetness_Index_w": 0.0, "SSD_Ratio_R": 0.457, "Friction_Util_U": 0.097, "S_TTC": 0.0, "S_SSD": 0.0, "S_fric": 0.0, "S_jerk": 0.0, "S_yaw": 0.0, "S_zone": 0.0, "ARI_Weighted_Sum": 0.0, "Override_Triggered": "NO", "ARI_Formula_Check": 0.0, "Check_Delta": 0.0, "ARI_Reduction_Abs": 0.0, "ARI_Reduction_Pct": 0.0, "Alert_Reason": "Normal", "Stage_Label": "OK", "Ref_Lat": 28.6723, "Ref_Lon": 77.4573}];
+const G = 9.80665;
+const clamp01 = x => Math.max(0, Math.min(1, x));
+
+let allRecords = DEFAULT_RECORDS.slice();
+let filtered = allRecords.slice();
+let activeIdx = 0;
+let playTimer = null;
+
+function stageColor(st) {
+  return st === 3 ? '#ef4444' : st === 2 ? '#f97316' : st === 1 ? '#eab308' : '#22c55e';
+}
+function stageLabel(st) {
+  return ['OK', 'ADVISORY', 'CAUTION', 'CRITICAL'][st] || 'OK';
+}
+
+function drawGauge(ari, stage) {
+  const svg = document.getElementById('gaugeSvg');
+  const cx = 65, cy = 70, r = 50;
+  const ang = Math.PI + (clamp01(ari / 100) * Math.PI);
+  const nx = cx + r * 0.80 * Math.cos(ang);
+  const ny = cy + r * 0.80 * Math.sin(ang);
+  const arc = (p0, p1, color) => {
+    const a0 = Math.PI + p0 * Math.PI, a1 = Math.PI + p1 * Math.PI;
+    const x0 = cx + r * Math.cos(a0), y0 = cy + r * Math.sin(a0);
+    const x1 = cx + r * Math.cos(a1), y1 = cy + r * Math.sin(a1);
+    return `<path d="M ${x0} ${y0} A ${r} ${r} 0 0 1 ${x1} ${y1}" fill="none" stroke="${color}" stroke-width="10" stroke-linecap="butt"/>`;
+  };
+  svg.innerHTML =
+    arc(0, 0.35, '#22c55e') +
+    arc(0.35, 0.55, '#eab308') +
+    arc(0.55, 0.75, '#f97316') +
+    arc(0.75, 1.0, '#ef4444') +
+    `<line x1="${cx}" y1="${cy}" x2="${nx.toFixed(1)}" y2="${ny.toFixed(1)}" stroke="#f8fafc" stroke-width="2.6" stroke-linecap="round"/>` +
+    `<circle cx="${cx}" cy="${cy}" r="5" fill="${stageColor(stage)}" stroke="#0f172a" stroke-width="1.5"/>` +
+    `<text x="12" y="80" fill="#64748b" font-size="8">0</text>` +
+    `<text x="108" y="80" fill="#64748b" font-size="8">100</text>`;
+}
+
+function drawAriChart() {
+  const svg = document.getElementById('ariChart');
+  const W = 760, H = 228, pl = 42, pr = 16, pt = 14, pb = 28;
+  const cw = W - pl - pr, ch = H - pt - pb;
+  const n = filtered.length;
+  const x = i => n > 1 ? pl + (i / (n - 1)) * cw : pl + cw / 2;
+  const y = v => pt + (1 - clamp01(v / 100)) * ch;
+
+  let out = '';
+  // Bands
+  out += `<rect x="${pl}" y="${y(100)}" width="${cw}" height="${y(75) - y(100)}" fill="rgba(239,68,68,0.10)"/>`;
+  out += `<rect x="${pl}" y="${y(75)}" width="${cw}" height="${y(55) - y(75)}" fill="rgba(249,115,22,0.08)"/>`;
+  out += `<rect x="${pl}" y="${y(55)}" width="${cw}" height="${y(35) - y(55)}" fill="rgba(234,179,8,0.05)"/>`;
+
+  [0, 20, 35, 55, 75, 100].forEach(val => {
+    const yy = y(val);
+    const dash = (val === 35 || val === 55 || val === 75) ? 'stroke-dasharray="4 3"' : '';
+    const col = val === 75 ? '#ef444466' : val === 55 ? '#f9731655' : val === 35 ? '#eab30855' : '#1e2d4a';
+    out += `<line x1="${pl}" y1="${yy}" x2="${W - pr}" y2="${yy}" stroke="${col}" stroke-width="1" ${dash}/>`;
+    out += `<text x="${pl - 6}" y="${yy + 3}" text-anchor="end" fill="#94a3b8" font-size="9.5">${val}</text>`;
+  });
+
+  // Baseline area & line
+  const basePts = filtered.map((r, i) => `${x(i).toFixed(1)},${y(r['Unassisted Baseline ARI']).toFixed(1)}`).join(' ');
+  const asstPts = filtered.map((r, i) => `${x(i).toFixed(1)},${y(r['Assisted Optimized ARI']).toFixed(1)}`).join(' ');
+  const trendPts = filtered.map((r, i) => `${x(i).toFixed(1)},${y(Math.max(0, r['EWMA Trend'] * 5)).toFixed(1)}`).join(' ');
+
+  if (n > 1) {
+    out += `<polygon points="${pl},${y(0)} ${basePts} ${x(n-1).toFixed(1)},${y(0)}" fill="rgba(239,68,68,0.10)"/>`;
+    out += `<polyline points="${basePts}" fill="none" stroke="#ef4444" stroke-width="2.3"/>`;
+    out += `<polyline points="${asstPts}" fill="none" stroke="#22c55e" stroke-width="2.3"/>`;
+    out += `<polyline points="${trendPts}" fill="none" stroke="#38bdf8" stroke-width="1.4" stroke-dasharray="3 2" opacity="0.85"/>`;
+  }
+
+  // Active vertical cursor
+  const ax = x(activeIdx);
+  out += `<line x1="${ax}" y1="${pt}" x2="${ax}" y2="${H - pb}" stroke="#38bdf8" stroke-width="1.2" stroke-dasharray="3 3" opacity="0.8"/>`;
+
+  filtered.forEach((r, i) => {
+    const xi = x(i);
+    const yb = y(r['Unassisted Baseline ARI']);
+    const ya = y(r['Assisted Optimized ARI']);
+    const isSel = i === activeIdx;
+    out += `<circle cx="${xi}" cy="${yb}" r="${isSel ? 5.8 : 3.2}" fill="${stageColor(r['Warning Stage'])}" stroke="${isSel ? '#fff' : '#0f172a'}" stroke-width="${isSel ? 1.8 : 1}" style="cursor:pointer" onclick="selectIdx(${i})"/>`;
+    out += `<circle cx="${xi}" cy="${ya}" r="${isSel ? 4.8 : 2.5}" fill="#22c55e" stroke="${isSel ? '#fff' : '#0f172a'}" stroke-width="1" style="cursor:pointer" onclick="selectIdx(${i})"/>`;
+    if (n <= 14 || i % 2 === 0 || isSel) {
+      out += `<text x="${xi}" y="${H - 10}" text-anchor="middle" fill="${isSel ? '#38bdf8' : '#94a3b8'}" font-size="9" font-weight="${isSel ? '700' : '400'}">#${r['S.No.']}</text>`;
+    }
+  });
+
+  out += `<text x="${W - pr - 2}" y="${y(88)}" text-anchor="end" fill="#fca5a5" font-size="8.5" font-weight="700">STAGE 3 CRITICAL</text>`;
+  out += `<text x="${W - pr - 2}" y="${y(65)}" text-anchor="end" fill="#fdba74" font-size="8.5" font-weight="700">STAGE 2 CAUTION</text>`;
+  svg.innerHTML = out;
+}
+
+function drawTtcChart() {
+  const svg = document.getElementById('ttcChart');
+  const W = 560, H = 198, pl = 38, pr = 36, pt = 14, pb = 26;
+  const cw = W - pl - pr, ch = H - pt - pb;
+  const n = filtered.length;
+  const x = i => n > 1 ? pl + (i / (n - 1)) * cw : pl + cw / 2;
+  const y = v => pt + (1 - clamp01(v / 15)) * ch;
+
+  let out = '';
+  [0, 1.5, 4, 8, 12, 15].forEach(val => {
+    const yy = y(val);
+    const col = val === 1.5 ? '#ef444488' : val === 12 ? '#38bdf844' : '#1e2d4a';
+    const dash = (val === 1.5 || val === 12) ? 'stroke-dasharray="4 3"' : '';
+    out += `<line x1="${pl}" y1="${yy}" x2="${W - pr}" y2="${yy}" stroke="${col}" ${dash}/>`;
+    out += `<text x="${pl - 5}" y="${yy + 3}" text-anchor="end" fill="#94a3b8" font-size="9">${val}</text>`;
+  });
+
+  const bw = Math.max(4, cw / Math.max(n, 1) * 0.56);
+  filtered.forEach((r, i) => {
+    const xi = x(i);
+    const dVal = r['Headway m'] < 90 ? r['Headway m'] : 0;
+    const tVal = r['TTC s'] < 90 ? Math.min(r['TTC s'], 15) : null;
+    if (dVal > 0) {
+      const bh = y(0) - y(dVal);
+      out += `<rect x="${xi - bw/2}" y="${y(dVal)}" width="${bw}" height="${bh}" rx="2" fill="${i === activeIdx ? '#38bdf8' : 'rgba(56,189,248,0.48)'}" style="cursor:pointer" onclick="selectIdx(${i})"/>`;
+    }
+    if (tVal !== null) {
+      out += `<circle cx="${xi}" cy="${y(tVal)}" r="${i === activeIdx ? 5.2 : 3.2}" fill="${tVal <= 1.5 ? '#ef4444' : '#f97316'}" stroke="${i === activeIdx ? '#fff' : '#0f172a'}" stroke-width="1.2" style="cursor:pointer" onclick="selectIdx(${i})"/>`;
+    }
+    if (i % 2 === 0 || i === activeIdx) {
+      out += `<text x="${xi}" y="${H - 8}" text-anchor="middle" fill="${i === activeIdx ? '#38bdf8' : '#64748b'}" font-size="8.5">#${r['S.No.']}</text>`;
+    }
+  });
+  out += `<text x="${W - pr + 4}" y="${y(12) + 3}" fill="#38bdf8" font-size="8">12m</text>`;
+  out += `<text x="${W - pr + 4}" y="${y(1.5) + 3}" fill="#ef4444" font-size="8">1.5s</text>`;
+  svg.innerHTML = out;
+}
+
+function drawFrictionChart() {
+  const svg = document.getElementById('fricChart');
+  const W = 560, H = 198, cx = 280, cy = 104, scale = 105;
+  let out = '';
+  // Grid
+  [-0.75, -0.5, -0.25, 0, 0.25, 0.5, 0.75].forEach(g => {
+    const xx = cx + g * scale * 2.2;
+    const yy = cy - g * scale;
+    if (Math.abs(g) <= 0.5) out += `<line x1="60" y1="${yy}" x2="500" y2="${yy}" stroke="#1e2d4a" stroke-width="0.8"/>`;
+  });
+  out += `<line x1="80" y1="${cy}" x2="480" y2="${cy}" stroke="#334155"/>`;
+  out += `<line x1="${cx}" y1="16" x2="${cx}" y2="184" stroke="#334155"/>`;
+  // Circles (scaled equally in x & y)
+  const sr = 108;
+  out += `<circle cx="${cx}" cy="${cy}" r="${0.75 * sr}" fill="none" stroke="#475569" stroke-width="1.3" stroke-dasharray="5 3"/>`;
+  out += `<circle cx="${cx}" cy="${cy}" r="${0.40 * sr}" fill="rgba(56,189,248,0.06)" stroke="#38bdf8" stroke-width="1.2" stroke-dasharray="4 3"/>`;
+  out += `<text x="${cx + 0.75 * sr + 5}" y="${cy - 4}" fill="#94a3b8" font-size="8.5">&mu;=0.75 dry</text>`;
+  out += `<text x="${cx + 0.40 * sr + 4}" y="${cy + 11}" fill="#38bdf8" font-size="8.5">&mu;=0.40 wet</text>`;
+  out += `<text x="${cx + 4}" y="22" fill="#94a3b8" font-size="9">+a_x (g)</text>`;
+  out += `<text x="${cx + 4}" y="182" fill="#94a3b8" font-size="9">&minus;a_x braking (g)</text>`;
+  out += `<text x="86" y="${cy - 5}" fill="#94a3b8" font-size="9">&minus;a_y</text>`;
+  out += `<text x="458" y="${cy - 5}" fill="#94a3b8" font-size="9">+a_y</text>`;
+
+  filtered.forEach((r, i) => {
+    const px = cx + r['Lateral Accel g'] * sr;
+    const py = cy - r['Longitudinal Accel g'] * sr;
+    const sel = i === activeIdx;
+    out += `<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="${sel ? 6.8 : 4.1}" fill="${stageColor(r['Warning Stage'])}" stroke="${sel ? '#fff' : '#0f172a'}" stroke-width="${sel ? 2 : 1}" opacity="${sel ? 1 : 0.85}" style="cursor:pointer" onclick="selectIdx(${i})"/>`;
+    if (sel) {
+      out += `<text x="${(px + 9).toFixed(1)}" y="${(py + 3).toFixed(1)}" fill="#f8fafc" font-size="9" font-weight="700">#${r['S.No.']} (U=${r.Friction_Util_U.toFixed(2)})</text>`;
+    }
+  });
+  svg.innerHTML = out;
+}
+
+function drawScenarioChart() {
+  const svg = document.getElementById('scenarioChart');
+  const W = 560, H = 185, pl = 40, pr = 16, pt = 14, pb = 38;
+  const cw = W - pl - pr, ch = H - pt - pb;
+  const names = ['Dry Urban Corridor', 'Wet Highway', 'Sharp Curve 50m', 'Low Visibility Dusk'];
+  const short = ['Dry Urban', 'Wet Highway', 'Sharp Curve 50m', 'Low Vis. Dusk'];
+  const stats = names.map(nm => {
+    const sub = allRecords.filter(r => r.Scenario === nm);
+    const b = sub.length ? sub.reduce((s, r) => s + r['Unassisted Baseline ARI'], 0) / sub.length : 0;
+    const a = sub.length ? sub.reduce((s, r) => s + r['Assisted Optimized ARI'], 0) / sub.length : 0;
+    return { nm, b, a, n: sub.length };
+  });
+  const y = v => pt + (1 - v / 70) * ch;
+  let out = '';
+  [0, 20, 40, 60].forEach(val => {
+    out += `<line x1="${pl}" y1="${y(val)}" x2="${W - pr}" y2="${y(val)}" stroke="#1e2d4a"/>`;
+    out += `<text x="${pl - 6}" y="${y(val) + 3}" text-anchor="end" fill="#94a3b8" font-size="9">${val}</text>`;
+  });
+  const slot = cw / stats.length;
+  stats.forEach((s, i) => {
+    const cx = pl + slot * i + slot / 2;
+    const bh1 = y(0) - y(s.b), bh2 = y(0) - y(s.a);
+    const red = s.b > 0 ? Math.round((s.b - s.a) / s.b * 100) : 0;
+    out += `<rect x="${cx - 26}" y="${y(s.b)}" width="23" height="${bh1}" rx="3" fill="#f87171"/>`;
+    out += `<rect x="${cx + 3}" y="${y(s.a)}" width="23" height="${bh2}" rx="3" fill="#34d399"/>`;
+    out += `<text x="${cx - 14.5}" y="${y(s.b) - 4}" text-anchor="middle" fill="#fecaca" font-size="8.8" font-weight="700">${s.b.toFixed(1)}</text>`;
+    out += `<text x="${cx + 14.5}" y="${y(s.a) - 4}" text-anchor="middle" fill="#a7f3d0" font-size="8.8" font-weight="700">${s.a.toFixed(1)}</text>`;
+    out += `<text x="${cx}" y="${H - 20}" text-anchor="middle" fill="#e2e8f0" font-size="9.2" font-weight="600">${short[i]}</text>`;
+    out += `<text x="${cx}" y="${H - 8}" text-anchor="middle" fill="#4ade80" font-size="8.5">n=${s.n} (-${red}%)</text>`;
+  });
+  svg.innerHTML = out;
+}
+
+function drawMapChart() {
+  const svg = document.getElementById('mapChart');
+  const W = 560, H = 168;
+  const latMin = 28.665, latMax = 28.686, lonMin = 77.435, lonMax = 77.456;
+  const px = lon => 32 + ((lon - lonMin) / (lonMax - lonMin)) * (W - 64);
+  const py = lat => H - 22 - ((lat - latMin) / (latMax - latMin)) * (H - 36);
+  let out = `<rect x="0" y="0" width="${W}" height="${H}" rx="6" fill="#07101f"/>`;
+  for (let i = 0; i <= 6; i++) {
+    const gx = 32 + (i / 6) * (W - 64);
+    out += `<line x1="${gx}" y1="12" x2="${gx}" y2="${H - 20}" stroke="#13223a" stroke-width="0.8"/>`;
+  }
+  for (let j = 0; j <= 4; j++) {
+    const gy = 14 + (j / 4) * (H - 36);
+    out += `<line x1="32" y1="${gy}" x2="${W - 32}" y2="${gy}" stroke="#13223a" stroke-width="0.8"/>`;
+  }
+  // Corridor polyline
+  const spots = [
+    { name: 'SPOTS[0] Curve Zone (r=150m)', lat: 28.6700, lon: 77.4500, r: 22 },
+    { name: 'SPOTS[1] Highway Zone (r=200m)', lat: 28.6820, lon: 77.4390, r: 28 }
+  ];
+  out += `<line x1="${px(77.454)}" y1="${py(28.666)}" x2="${px(77.437)}" y2="${py(28.684)}" stroke="#334155" stroke-width="3" stroke-linecap="round"/>`;
+  spots.forEach(s => {
+    const sx = px(s.lon), sy = py(s.lat);
+    out += `<circle cx="${sx}" cy="${sy}" r="${s.r}" fill="rgba(239,68,68,0.14)" stroke="#ef4444" stroke-width="1.3" stroke-dasharray="4 3"/>`;
+    out += `<circle cx="${sx}" cy="${sy}" r="3.5" fill="#f87171"/>`;
+    out += `<text x="${sx + s.r + 5}" y="${sy + 3}" fill="#fca5a5" font-size="8.6" font-weight="600">${s.name}</text>`;
+  });
+  filtered.forEach((r, i) => {
+    const x = px(r.Ref_Lon), y = py(r.Ref_Lat);
+    const sel = i === activeIdx;
+    out += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${sel ? 6.2 : 3.6}" fill="${stageColor(r['Warning Stage'])}" stroke="${sel ? '#fff' : '#07101f'}" stroke-width="${sel ? 1.8 : 0.8}" style="cursor:pointer" onclick="selectIdx(${i})"/>`;
+  });
+  out += `<text x="36" y="${H - 7}" fill="#64748b" font-size="8">77.435&deg;E</text>`;
+  out += `<text x="${W - 36}" y="${H - 7}" text-anchor="end" fill="#64748b" font-size="8">77.456&deg;E</text>`;
+  svg.innerHTML = out;
+}
+
+function renderSubscores(r) {
+  const parts = [
+    { label: 'S_TTC (w=0.30)', v: r.S_TTC, c: '#ef4444', contrib: 30 * r.S_TTC },
+    { label: 'S_SSD (w=0.25)', v: r.S_SSD, c: '#f97316', contrib: 25 * r.S_SSD },
+    { label: 'S_fric (w=0.20)', v: r.S_fric, c: '#eab308', contrib: 20 * r.S_fric },
+    { label: 'S_jerk (w=0.10)', v: r.S_jerk, c: '#38bdf8', contrib: 10 * r.S_jerk },
+    { label: 'S_yaw (w=0.05)', v: r.S_yaw, c: '#818cf8', contrib: 5 * r.S_yaw },
+    { label: 'S_zone (w=0.10)', v: r.S_zone, c: '#a855f7', contrib: 10 * r.S_zone }
+  ];
+  document.getElementById('subscoresContainer').innerHTML = parts.map(p => `
+    <div class="subscore-row">
+      <div class="subscore-head">
+        <span class="mono">${p.label}</span>
+        <span class="mono" style="color:#cbd5e1;">${p.v.toFixed(2)} &rarr; <strong style="color:${p.c};">${p.contrib.toFixed(1)} pts</strong></span>
+      </div>
+      <div class="bar-track" style="margin-top:2px;height:7px;">
+        <div class="bar-fill" style="width:${(p.v * 100).toFixed(0)}%;background:${p.c};"></div>
+      </div>
+    </div>
+  `).join('');
+  const ov = document.getElementById('overrideBox');
+  if (r.Override_Triggered === 'YES') {
+    ov.className = 'override-box';
+    ov.textContent = 'CRITICAL OVERRIDE ACTIVE: ' + r.Alert_Reason + ' (ARI raised >= 80)';
+  } else {
+    ov.className = 'override-box ok';
+    ov.textContent = 'Weighted Sum: ' + r.ARI_Weighted_Sum.toFixed(1) + ' — Status: ' + r.Alert_Reason;
+  }
+  document.getElementById('formulaCheckNote').textContent =
+    `Firmware check: ${r.ARI_Formula_Check.toFixed(1)} vs CSV ${r['Calculated ARI'].toFixed(1)} (delta ${r.Check_Delta >= 0 ? '+' : ''}${r.Check_Delta.toFixed(2)})`;
+}
+
+function renderAlertTable() {
+  const alerts = filtered.filter(r => r['Warning Stage'] >= 2);
+  document.getElementById('alertCount').textContent = `${alerts.length} active alert${alerts.length === 1 ? '' : 's'}`;
+  const activeSno = filtered[activeIdx] ? filtered[activeIdx]['S.No.'] : -1;
+  document.getElementById('alertTableBody').innerHTML = alerts.map(r => {
+    const idx = filtered.findIndex(x => x['S.No.'] === r['S.No.']);
+    const cls = r['S.No.'] === activeSno ? 'alert-row active' : 'alert-row';
+    const stCls = 's' + r['Warning Stage'];
+    return `<tr class="${cls}" onclick="selectIdx(${idx})">
+      <td class="mono"><strong>#${r['S.No.']}</strong></td>
+      <td>${r.Scenario}</td>
+      <td class="mono">${r['Vehicle Speed kmh'].toFixed(1)}</td>
+      <td class="mono">${r['Road Friction Mu'].toFixed(2)}</td>
+      <td class="mono">${r['TTC s'] < 90 ? r['TTC s'].toFixed(1) + 's' : '—'}</td>
+      <td class="mono">${r.Friction_Util_U.toFixed(2)}</td>
+      <td class="mono"><strong>${r['Calculated ARI'].toFixed(1)}</strong></td>
+      <td class="mono">${r['EWMA Trend'].toFixed(1)}</td>
+      <td><span class="stage-pill ${stCls}">${stageLabel(r['Warning Stage'])}</span></td>
+      <td style="font-size:10.3px;color:#cbd5e1;">${r.Alert_Reason}</td>
+    </tr>`;
+  }).join('') || `<tr><td colspan="10" style="text-align:center;color:#64748b;padding:12px;">No Stage 2/3 alerts in selected filter.</td></tr>`;
+}
+
+function renderSummaryKpis() {
+  const bMean = allRecords.reduce((s, r) => s + r['Unassisted Baseline ARI'], 0) / allRecords.length;
+  const aMean = allRecords.reduce((s, r) => s + r['Assisted Optimized ARI'], 0) / allRecords.length;
+  const red = bMean > 0 ? ((bMean - aMean) / bMean * 100) : 0;
+  const act = allRecords.filter(r => r['Warning Stage'] >= 2);
+  const abMean = act.length ? act.reduce((s, r) => s + r['Unassisted Baseline ARI'], 0) / act.length : 0;
+  const aaMean = act.length ? act.reduce((s, r) => s + r['Assisted Optimized ARI'], 0) / act.length : 0;
+  const ared = abMean > 0 ? ((abMean - aaMean) / abMean * 100) : 0;
+  document.getElementById('kpiRedPct').textContent = `-${red.toFixed(1)}%`;
+  document.getElementById('kpiMeanPair').textContent = `${bMean.toFixed(1)} → ${aMean.toFixed(1)}`;
+  document.getElementById('kpiActRed').textContent = `-${ared.toFixed(1)}%`;
+}
+
+function renderActive() {
+  if (!filtered.length) return;
+  if (activeIdx >= filtered.length) activeIdx = 0;
+  const r = filtered[activeIdx];
+  const st = r['Warning Stage'];
+  const badge = document.getElementById('liveBadge');
+  badge.className = st >= 3 ? 'badge-live crit' : 'badge-live';
+  document.getElementById('liveText').textContent = st >= 3 ? 'STAGE 3 CRITICAL' : st === 2 ? 'STAGE 2 CAUTION' : 'TELEMETRY ACTIVE';
+
+  drawGauge(r['Calculated ARI'], st);
+  document.getElementById('kpiAri').textContent = r['Calculated ARI'].toFixed(1);
+  document.getElementById('kpiAri').style.color = stageColor(st);
+  const sp = document.getElementById('kpiStage');
+  sp.className = 'stage-pill s' + st;
+  sp.textContent = `STAGE ${st} ${stageLabel(st)}`;
+  document.getElementById('kpiSample').textContent = `S.No. ${r['S.No.']} | ${r.Scenario}`;
+
+  const lead = r['Headway m'] < 90;
+  document.getElementById('kpiLeadFlag').textContent = lead ? 'LIDAR LOCK' : 'CLEAR';
+  document.getElementById('kpiLeadFlag').style.color = lead ? (r['TTC s'] <= 1.5 ? '#ef4444' : '#4ade80') : '#94a3b8';
+  document.getElementById('kpiTtc').textContent = lead ? r['TTC s'].toFixed(1) : '99';
+  document.getElementById('kpiHeadway').textContent = lead ? r['Headway m'].toFixed(1) + ' m' : 'No target';
+  const tPct = lead ? clamp01((10 - r['TTC s']) / 8.5) * 100 : 5;
+  document.getElementById('ttcBar').style.width = `${tPct.toFixed(0)}%`;
+  document.getElementById('ttcBar').style.background = lead && r['TTC s'] <= 1.5 ? '#ef4444' : lead && r['TTC s'] <= 3.0 ? '#f97316' : '#22c55e';
+
+  document.getElementById('kpiMu').textContent = r['Road Friction Mu'].toFixed(2);
+  document.getElementById('kpiWetPct').textContent = `${Math.round(r.Wetness_Index_w * 100)}% WET`;
+  document.getElementById('kpiU').textContent = r.Friction_Util_U.toFixed(2);
+  document.getElementById('uBar').style.width = `${clamp01(r.Friction_Util_U / 1.4) * 100}%`;
+  document.getElementById('uBar').style.background = r.Friction_Util_U >= 0.9 ? '#ef4444' : r.Friction_Util_U >= 0.6 ? '#f97316' : '#38bdf8';
+
+  document.getElementById('kpiSpeed').textContent = r['Vehicle Speed kmh'].toFixed(1);
+  document.getElementById('kpiYaw').textContent = `${r['Yaw Rate dps'].toFixed(1)}°/s`;
+  document.getElementById('kpiAx').textContent = r['Longitudinal Accel g'].toFixed(2);
+  document.getElementById('kpiAy').textContent = r['Lateral Accel g'].toFixed(2);
+  document.getElementById('kpiJerk').textContent = r['Longitudinal Jerk m s3'].toFixed(1);
+
+  document.getElementById('kpiTrend').textContent = (r['EWMA Trend'] >= 0 ? '+' : '') + r['EWMA Trend'].toFixed(1);
+  document.getElementById('kpiTrend').style.color = r['EWMA Trend'] >= 8 ? '#fb923c' : '#f8fafc';
+  document.getElementById('kpiVis').textContent = `${Math.round(r['Visibility Factor'] * 100)}%`;
+
+  const sl = document.getElementById('sampleSlider');
+  sl.max = Math.max(0, filtered.length - 1);
+  sl.value = activeIdx;
+  document.getElementById('sliderLabel').textContent = `S.No. ${r['S.No.']} — ${r.Scenario}`;
+
+  // Exact firmware MQTT JSON payloads
+  const payload = {
+    t: 180000 + r['S.No.'] * 200,
+    v: Number(r['Vehicle Speed kmh'].toFixed(1)),
+    ax: Number(r['Longitudinal Accel g'].toFixed(3)),
+    ay: Number(r['Lateral Accel g'].toFixed(3)),
+    yaw: Number(r['Yaw Rate dps'].toFixed(1)),
+    d: Number(r['Headway m'].toFixed(2)),
+    ttc: Number(r['TTC s'].toFixed(1)),
+    mu: Number(r['Road Friction Mu'].toFixed(2)),
+    vis: Number(r['Visibility Factor'].toFixed(2)),
+    ari: Number(r['Calculated ARI'].toFixed(1)),
+    trend: Number(r['EWMA Trend'].toFixed(1)),
+    stage: r['Warning Stage'],
+    gps: 1,
+    lidar: lead ? 1 : 0,
+    lat: r.Ref_Lat,
+    lon: r.Ref_Lon
+  };
+  document.getElementById('mqttPayload').textContent = JSON.stringify(payload, null, 2);
+  document.getElementById('mqttAlertPayload').textContent = st >= 2
+    ? JSON.stringify({ t: payload.t, stage: st, ari: payload.ari, ttc: payload.ttc }, null, 2)
+    : '// Stage < 2 — no urgent alert packet published';
+
+  renderSubscores(r);
+  drawAriChart();
+  drawTtcChart();
+  drawFrictionChart();
+  drawScenarioChart();
+  drawMapChart();
+  renderAlertTable();
+}
+
+function selectIdx(i) { activeIdx = i; renderActive(); }
+
+document.getElementById('sampleSlider').addEventListener('input', e => {
+  activeIdx = Number(e.target.value);
+  renderActive();
+});
+
+document.getElementById('scenarioFilter').addEventListener('change', e => {
+  const val = e.target.value;
+  filtered = val === 'ALL' ? allRecords.slice() : allRecords.filter(r => r.Scenario === val);
+  activeIdx = 0;
+  document.getElementById('rowCount').textContent = filtered.length;
+  renderActive();
+});
+
+document.getElementById('playBtn').addEventListener('click', () => {
+  const btn = document.getElementById('playBtn');
+  if (playTimer) {
+    clearInterval(playTimer);
+    playTimer = null;
+    btn.innerHTML = '&#9654; Replay';
+  } else {
+    btn.innerHTML = '&#9208; Pause';
+    playTimer = setInterval(() => {
+      activeIdx = (activeIdx + 1) % filtered.length;
+      renderActive();
+    }, 850);
+  }
+});
+
+document.getElementById('csvUpload').addEventListener('change', e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    const lines = ev.target.result.trim().split(/\r?\n/);
+    if (lines.length < 2) return;
+    const hdr = lines[0].split(',').map(h => h.trim());
+    const parsed = lines.slice(1).map((line, i) => {
+      const cols = line.split(',');
+      const obj = {};
+      hdr.forEach((h, j) => {
+        const v = cols[j] ? cols[j].trim() : '';
+        obj[h] = (h === 'Scenario' || h === 'Override_Triggered' || h === 'Alert_Reason' || h === 'Stage_Label') ? v : (Number(v) || 0);
+      });
+      const vms = obj['Vehicle Speed kmh'] / 3.6;
+      const ax = obj['Longitudinal Accel g'], ay = obj['Lateral Accel g'], mu = obj['Road Friction Mu'] || 0.75;
+      const vis = obj['Visibility Factor'] || 0.8, d = obj['Headway m'], ttc = obj['TTC s'];
+      const wet = clamp01((0.75 - mu) / 0.45);
+      const u = Math.sqrt(ax*ax + ay*ay) / mu;
+      obj.Wetness_Index_w = wet;
+      obj.Friction_Util_U = u;
+      obj.S_TTC = clamp01((4 - ttc) / 2.5);
+      const tr = 1.2 + 0.5 * (1 - vis);
+      const lead = d < 90;
+      const need = lead ? vms * tr + Math.pow(d / Math.max(ttc, 0.1), 2) / (2 * mu * G) : vms * tr + vms*vms / (2 * mu * G);
+      const avail = lead ? d : 120 * (0.4 + 0.6 * vis) * (1 - 0.3 * wet);
+      obj.S_SSD = clamp01((need / Math.max(avail, 1) - 0.5) / 0.5);
+      obj.S_fric = clamp01((u - 0.4) / 0.5);
+      obj.S_jerk = clamp01((Math.abs(obj['Longitudinal Jerk m s3']) - 2) / 6);
+      const ye = vms > 5 ? (ay * G / vms) * (180 / Math.PI) : 0;
+      obj.S_yaw = vms > 5 ? clamp01((Math.abs(obj['Yaw Rate dps'] - ye) - 3) / 7) : 0;
+      obj.S_zone = obj.Scenario === 'Sharp Curve 50m' ? clamp01(vms / 15) : 0;
+      obj.ARI_Weighted_Sum = 100 * (0.3*obj.S_TTC + 0.25*obj.S_SSD + 0.2*obj.S_fric + 0.1*obj.S_jerk + 0.05*obj.S_yaw + 0.1*obj.S_zone);
+      obj.Override_Triggered = (obj.S_TTC >= 1 || obj.S_fric >= 1) ? 'YES' : 'NO';
+      obj.ARI_Formula_Check = obj.Override_Triggered === 'YES' ? Math.max(obj.ARI_Weighted_Sum, 80) : obj.ARI_Weighted_Sum;
+      obj.Check_Delta = obj.ARI_Formula_Check - obj['Calculated ARI'];
+      obj.Alert_Reason = obj.Override_Triggered === 'YES' ? 'Critical Override' : (obj['Warning Stage'] >= 2 ? 'Elevated Risk' : 'Normal');
+      obj.Ref_Lat = 28.6700 + (i % 8 - 4) * 0.0012;
+      obj.Ref_Lon = 77.4500 - (i % 8 - 4) * 0.0012;
+      return obj;
+    });
+    allRecords = parsed;
+    filtered = parsed.slice();
+    activeIdx = 0;
+    document.getElementById('datasetName').textContent = file.name;
+    document.getElementById('rowCount').textContent = parsed.length;
+    renderSummaryKpis();
+    renderActive();
+  };
+  reader.readAsText(file);
+});
+
+// Read URL params for targeted screenshots (?sample=14 or ?scenario=...)
+const params = new URLSearchParams(window.location.search);
+if (params.get('scenario')) {
+  const sc = params.get('scenario');
+  document.getElementById('scenarioFilter').value = sc;
+  filtered = allRecords.filter(r => r.Scenario === sc);
+  document.getElementById('rowCount').textContent = filtered.length;
+}
+if (params.get('sample')) {
+  const target = Number(params.get('sample'));
+  const found = filtered.findIndex(r => r['S.No.'] === target);
+  if (found >= 0) activeIdx = found;
+} else {
+  const def = filtered.findIndex(r => r['S.No.'] === 14);
+  if (def >= 0) activeIdx = def;
+}
+renderSummaryKpis();
+renderActive();
+</script>
+</body>
+</html>

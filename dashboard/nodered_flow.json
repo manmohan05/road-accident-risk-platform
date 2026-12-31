@@ -1,0 +1,138 @@
+[
+  {
+    "id": "tab_ari_ingest",
+    "type": "tab",
+    "label": "ARI MQTT -> InfluxDB Ingest",
+    "disabled": false,
+    "info": "Subscribes to ESP32 telemetry, alert and status topics, parses JSON payloads, and writes time-series points to InfluxDB."
+  },
+  {
+    "id": "broker_mosquitto",
+    "type": "mqtt-broker",
+    "name": "Local Mosquitto",
+    "broker": "localhost",
+    "port": "1883",
+    "clientid": "nodered-ari-ingest",
+    "usetls": false,
+    "protocolVersion": "4",
+    "keepalive": "60",
+    "cleansession": true
+  },
+  {
+    "id": "in_telem",
+    "type": "mqtt in",
+    "z": "tab_ari_ingest",
+    "name": "ari/+/telemetry",
+    "topic": "ari/+/telemetry",
+    "qos": "1",
+    "datatype": "json",
+    "broker": "broker_mosquitto",
+    "x": 140,
+    "y": 100,
+    "wires": [["fn_format_telem", "dbg_telem"]]
+  },
+  {
+    "id": "fn_format_telem",
+    "type": "function",
+    "z": "tab_ari_ingest",
+    "name": "Format Telemetry Point",
+    "func": "const parts = msg.topic.split('/');\nconst vehicleId = parts[1] || 'veh01';\nconst p = msg.payload;\nmsg.payload = [\n  {\n    v: Number(p.v),\n    ax: Number(p.ax),\n    ay: Number(p.ay),\n    yaw: Number(p.yaw),\n    d: Number(p.d),\n    ttc: Number(p.ttc),\n    mu: Number(p.mu),\n    vis: Number(p.vis),\n    ari: Number(p.ari),\n    trend: Number(p.trend),\n    stage: Number(p.stage),\n    lat: Number(p.lat),\n    lon: Number(p.lon)\n  },\n  {\n    vehicle: vehicleId,\n    gps: String(p.gps),\n    lidar: String(p.lidar)\n  }\n];\nmsg.measurement = 'telemetry';\nreturn msg;",
+    "outputs": 1,
+    "x": 390,
+    "y": 100,
+    "wires": [["out_influx_telem"]]
+  },
+  {
+    "id": "in_alert",
+    "type": "mqtt in",
+    "z": "tab_ari_ingest",
+    "name": "ari/+/alert",
+    "topic": "ari/+/alert",
+    "qos": "1",
+    "datatype": "json",
+    "broker": "broker_mosquitto",
+    "x": 130,
+    "y": 200,
+    "wires": [["fn_format_alert", "dbg_alert"]]
+  },
+  {
+    "id": "fn_format_alert",
+    "type": "function",
+    "z": "tab_ari_ingest",
+    "name": "Format Alert Event",
+    "func": "const parts = msg.topic.split('/');\nconst vehicleId = parts[1] || 'veh01';\nconst p = msg.payload;\nmsg.payload = [\n  {\n    stage: Number(p.stage),\n    ari: Number(p.ari),\n    ttc: Number(p.ttc),\n    node_ts: Number(p.t)\n  },\n  {\n    vehicle: vehicleId,\n    severity: p.stage >= 3 ? 'CRITICAL' : 'CAUTION'\n  }\n];\nmsg.measurement = 'alert';\nreturn msg;",
+    "outputs": 1,
+    "x": 380,
+    "y": 200,
+    "wires": [["out_influx_alert"]]
+  },
+  {
+    "id": "in_status",
+    "type": "mqtt in",
+    "z": "tab_ari_ingest",
+    "name": "ari/+/status",
+    "topic": "ari/+/status",
+    "qos": "1",
+    "datatype": "utf8",
+    "broker": "broker_mosquitto",
+    "x": 130,
+    "y": 290,
+    "wires": [["dbg_status"]]
+  },
+  {
+    "id": "out_influx_telem",
+    "type": "influxdb out",
+    "z": "tab_ari_ingest",
+    "name": "InfluxDB: telemetry",
+    "measurement": "telemetry",
+    "precision": "ms",
+    "retentionPolicy": "",
+    "database": "ari_telemetry",
+    "x": 650,
+    "y": 100,
+    "wires": []
+  },
+  {
+    "id": "out_influx_alert",
+    "type": "influxdb out",
+    "z": "tab_ari_ingest",
+    "name": "InfluxDB: alert",
+    "measurement": "alert",
+    "precision": "ms",
+    "retentionPolicy": "",
+    "database": "ari_telemetry",
+    "x": 640,
+    "y": 200,
+    "wires": []
+  },
+  {
+    "id": "dbg_telem",
+    "type": "debug",
+    "z": "tab_ari_ingest",
+    "name": "Telemetry Debug",
+    "active": false,
+    "x": 390,
+    "y": 50,
+    "wires": []
+  },
+  {
+    "id": "dbg_alert",
+    "type": "debug",
+    "z": "tab_ari_ingest",
+    "name": "Alert Debug",
+    "active": true,
+    "x": 380,
+    "y": 250,
+    "wires": []
+  },
+  {
+    "id": "dbg_status",
+    "type": "debug",
+    "z": "tab_ari_ingest",
+    "name": "Node LWT Status",
+    "active": true,
+    "x": 380,
+    "y": 310,
+    "wires": []
+  }
+]
